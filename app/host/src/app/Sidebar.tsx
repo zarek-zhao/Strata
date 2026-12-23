@@ -23,7 +23,7 @@ import { workspaceIdForSession } from '../lib/session-workspace';
 import { Brand } from '../components/Brand';
 import { SidebarUpdateCard } from '../components/SidebarUpdateCard';
 import { DownloadsDock } from '../components/DownloadsPanel';
-import { addWorkspace, deleteDamagedChat, deleteSession, go, isUnread, liveChatIds, moveSession, pickWorkspace, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, togglePin, toggleRail, setTheme, useStore } from '../lib/store';
+import { addWorkspace, deleteDamagedChat, deleteSession, go, isUnread, liveChatIds, moveSession, pickWorkspace, removeWorkspace, renameSession, renameWorkspace, revealWorkspace, selectSession, setActiveWorkspace, setNavOpen, togglePin, toggleRail, setTheme, useStore } from '../lib/store';
 export function Sidebar({ containerRef }: {
     containerRef: RefObject<HTMLElement | null>;
 }) {
@@ -69,6 +69,11 @@ export function Sidebar({ containerRef }: {
     const [moveId, setMoveId] = useState<string | null>(null), [moveTo, setMoveTo] = useState('');
     const [deleteDamagedId, setDeleteDamagedId] = useState<string | null>(null);
     const [folders, setFolders] = useState<Record<string, boolean>>({});
+    // Right-click on a workspace row (#custom): the folder it stands for, shown in the system file manager.
+    const [wsMenuId, setWsMenuId] = useState<string | null>(null);
+    const wsMenuTrigger = useRef<HTMLElement | null>(null);
+    function openWsMenu(id: string, trigger: HTMLElement) { wsMenuTrigger.current = trigger; setWsMenuId(id); }
+    function closeWsMenu() { setWsMenuId(null); }
     const menuTrigger = useRef<HTMLElement | null>(null);
     const railTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     useEffect(() => () => {
@@ -153,7 +158,7 @@ export function Sidebar({ containerRef }: {
                 const rows = matching.filter(s => s.workspace === w.path || !!w.aliases?.includes(s.workspace));
                 const shown = q ? rows : rows.slice(0, 20);
                 return <div className="ws__group" key={w.id}>
-              <div className={cx('ws__row', activeWorkspace === w.id && 'is-active')}><button className="ws__name" aria-expanded={expanded} onClick={() => { setActiveWorkspace(w.id); setFolders(f => ({ ...f, [w.id]: !expanded })); }}><Icon name="chevron" size={14} className={cx('ws__chev', expanded && 'is-open')}/><Icon name="folder" size={17}/><span>{w.name}</span></button><IconBtn name="new-chat" title={tr("New chat in {0}", [w.name])} onClick={() => { setActiveWorkspace(w.id); setFolders(f => ({ ...f, [w.id]: true })); setNavOpen(false); runCommand('new'); }}/><IconBtn name="pencil" title={tr("Rename {0}", [w.name])} onClick={() => { setWsName(w.name); setNavOpen(false); setRenameWsId(w.id); }}/>{tr(w.id !== 'root' ? <IconBtn name="x" title={tr("Remove {0} from sidebar", [w.name])} onClick={() => { setNavOpen(false); setRemoveWorkspaceId(w.id); }}/> : null)}</div>
+              <div className={cx('ws__row', activeWorkspace === w.id && 'is-active')} onContextMenu={e => { e.preventDefault(); openWsMenu(w.id, e.currentTarget); }} title={w.path}><button className="ws__name" aria-expanded={expanded} onClick={() => { setActiveWorkspace(w.id); setFolders(f => ({ ...f, [w.id]: !expanded })); }}><Icon name="chevron" size={14} className={cx('ws__chev', expanded && 'is-open')}/><Icon name="folder" size={17}/><span>{w.name}</span></button><IconBtn name="new-chat" title={tr("New chat in {0}", [w.name])} onClick={() => { setActiveWorkspace(w.id); setFolders(f => ({ ...f, [w.id]: true })); setNavOpen(false); runCommand('new'); }}/><IconBtn name="pencil" title={tr("Rename {0}", [w.name])} onClick={() => { setWsName(w.name); setNavOpen(false); setRenameWsId(w.id); }}/>{tr(w.id !== 'root' ? <IconBtn name="x" title={tr("Remove {0} from sidebar", [w.name])} onClick={() => { setNavOpen(false); setRemoveWorkspaceId(w.id); }}/> : null)}</div>
               {tr(expanded ? <div className="navsessions">
                 {tr(shown.map(s => <div key={s.id}>
                   <div className="ws__session row"><a className="navsession" href={href('chat', s.id)} data-working={working.has(s.id) || undefined} aria-current={activeSession === s.id && location.route === 'chat' ? 'page' : undefined} onClick={() => selectSession(s.id)} onContextMenu={e => { e.preventDefault(); openMenu(s.id, e.currentTarget); }} title={sessionTitle(s)}>{tr(working.has(s.id) ? <span className="navsession__working" role="img" aria-label={tr("Working")} title={tr("Working")}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle className="navsession__track" cx="8" cy="8" r="6"/><circle className="navsession__arc" cx="8" cy="8" r="6" pathLength="100"/></svg></span> : null)}<span className="navsession__title">{sessionTitle(s)}</span>{tr(s.pinned ? <span aria-label={tr("Pinned")}><Icon name="pin" size={12}/></span> : <span className="navsession__time">{relTimeShort(s.updatedAt)}</span>)}{tr(!working.has(s.id) && isUnread(s, activeSession) ? <span className="navsession__unread" aria-label={tr("Unread")}/> : null)}{tr(s.archived ? <span className="xs muted">{tr("Archived")}</span> : null)}</a><button className="st-btn st-btn--icon session-overflow" aria-label={tr("Actions for {0}", [sessionTitle(s)])} onClick={e => openMenu(s.id, e.currentTarget)}><Icon name="ellipsis" size={16}/></button></div>
@@ -191,6 +196,15 @@ export function Sidebar({ containerRef }: {
       {tr(workspaces.length > 1 ? <button role="menuitem" className="menu__item" disabled={working.has(menuId)} title={working.has(menuId) ? tr("This chat is still working. Stop it or wait for it to finish, then move it.") : undefined} onClick={() => { const from = workspaceIdForSession(workspaces, menuSession); setMoveTo(workspaces.find(w => w.id !== from)?.id ?? ''); setNavOpen(false); setMoveId(menuId); setMenuId(null); }}><Icon name="folder"/>{tr("Move to workspace…")}</button> : null)}
       <button role="menuitem" className="menu__item menu__item--danger" onClick={() => { setNavOpen(false); setDeleteId(menuId); setMenuId(null); }}><Icon name="trash"/>{tr("Delete chat")}</button>
     </FloatingMenu> : null)}
+    {tr(wsMenuId ? (() => {
+      const w = workspaces.find(x => x.id === wsMenuId);
+      if (!w)
+        return null;
+      return <FloatingMenu anchor={wsMenuTrigger.current} title={w.name} onClose={closeWsMenu}>
+        <p className="menu__path xs muted">{w.path}</p>
+        <button role="menuitem" className="menu__item" title={w.path} onClick={() => { closeWsMenu(); void revealWorkspace(w.id); }}><Icon name="folder"/>{tr("Show in file explorer")}</button>
+      </FloatingMenu>;
+    })() : null)}
     <Dialog open={!!renameId} compact title={tr("Rename chat")} onClose={() => setRenameId(null)} actions={<><Btn onClick={() => setRenameId(null)}>{tr("Cancel")}</Btn><Btn variant="primary" disabled={!name.trim()} onClick={() => {
                 if (renameId)
                     renameSession(renameId, name.trim());

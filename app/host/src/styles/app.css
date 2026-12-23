@@ -3385,6 +3385,12 @@ textarea.st-input {
   font-size: var(--st-fs-md);
   text-decoration: none;
 }
+/* The folder a workspace stands for: said above "Show in file explorer" so the path is readable before the window opens. */
+.menu__path {
+  margin: 4px 10px 6px;
+  line-height: 1.35;
+  word-break: break-all;
+}
 .menu__item:hover {
   background: var(--st-surface-2);
   color: var(--st-ink);

@@ -980,6 +980,15 @@ export async function renameWorkspace(id: string, name: string) {
   }
 }
 
+/** Show a workspace's folder in the system file manager (the sidebar's right-click). */
+export async function revealWorkspace(id: string) {
+  try {
+    await api.post<{ ok?: boolean; path?: string }>('/api/workspaces/reveal', { id });
+  } catch (err) {
+    pushToast('error', tr("Couldn't open that folder"), err instanceof Error ? err.message : String(err));
+  }
+}
+
 export async function removeWorkspace(id: string) {
   const ws = state.workspaces.find((w) => w.id === id);
   try {

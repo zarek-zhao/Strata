@@ -7,6 +7,7 @@ import { createCloudflare } from './cloudflare.mjs';
 import { createConnectorInstaller } from './cloudflared-install.mjs';
 import { findRunningConnector } from './cloudflared-find.mjs';
 import { openArtifact, sweepIncomingEngines, sweepPreviews } from './artifacts.mjs';
+import { revealFolder } from './reveal-folder.mjs';
 import { saveSnapshot } from './snapshot.mjs';
 import { resolvePython, shellPrefix } from './python-resolver.mjs';
 import { chooseFolder, chooserUnavailable, typedFolder } from './folder-dialog.mjs';
@@ -2250,6 +2251,27 @@ async function api(req, res, path, method, url) {
   }
   if (path === '/api/workspaces' && method === 'GET') {
     return json(res, 200, { workspaces });
+  }
+
+  /* Right-click a workspace in the sidebar: show its folder in the system file manager. Only a
+     folder that is already one of the person's workspaces is opened, so this cannot be turned
+     into "show me any path on this PC". */
+  if (path === '/api/workspaces/reveal' && method === 'POST') {
+    const body = await readBody(req);
+    const id = String(body.id ?? '');
+    const ws = workspaces.find(w => w.id === id);
+    if (!ws) return error(res, 404, 'That workspace is not in your list.');
+    try {
+      if (!statSync(ws.path).isDirectory()) throw new Error('not a folder');
+    } catch {
+      return error(res, 409, "That workspace's folder isn't there any more.");
+    }
+    try {
+      await revealFolder(ws.path);
+    } catch (e) {
+      return error(res, 500, `The file manager did not open: ${e.message}`);
+    }
+    return json(res, 200, { ok: true, path: ws.path });
   }
 
   if (path === '/api/workspaces' && method === 'POST') {
