@@ -1,9 +1,13 @@
 <#
-  把本地已提交（git add + git commit）的状态推送到自己的 fork 分支。
+  【备用通道】平时请直接用 git push（仓库已与上游共享历史，跟踪已配好，实测 2-3 秒）。
+  本脚本只在 git push 被网络 reset 卡死时兜底用。
 
-  为什么不用 git push：本机到 github.com 的 443 常被 reset，推送需要上传约 64MB 的对象
+  把本地已提交（git add + git commit）的状态推送到自己的 fork 分支，不依赖 git 协议上传对象。
+
+  当初为什么写它：本机到 github.com 的 443 常被 reset，推送需要上传约 64MB 的对象
   （本地是 zip 快照建库，与上游没有共同历史），实测推不动。这里改用 GitHub API：
   只把与远端分支不同的文件做成一个 commit 提交上去，通常几十 KB。
+  现在仓库历史已经接到上游（浅拉 + --filter=blob:none），git push 只需几十 KB，正常可用。
 
   fork : https://github.com/zarek-zhao/Strata
   分支 : custom/portable-build（基于上游 715c2c3，即 0.2.40 那份源码）
