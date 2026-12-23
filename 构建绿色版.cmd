@@ -1,7 +1,7 @@
 @echo off
 rem ============================================================
 rem  Strata 绿色版一键构建（Windows）
-rem  产物：dist\Strata-Portable\   启动方式：双击其中的 启动Strata.cmd
+rem  产物：dist\Strata-Portable\   启动方式：双击其中的 启动Strata.cmd（复用已装好的引擎与模型）
 rem  可选参数：wheelhouse 目录（同时重打 control 组件）
 rem ============================================================
 chcp 936 >nul
@@ -59,10 +59,22 @@ if not exist "%OUT%\harness" md "%OUT%\harness"
 if not exist "%OUT%\engine-bundle" md "%OUT%\engine-bundle"
 for %%D in (data models workspace) do if not exist "%OUT%\%%D" md "%OUT%\%%D"
 
-rem 绿色启动器：纯 ASCII，避免代码页问题；数据/组件/模型/工作区固定在本目录
+rem 绿色启动器（纯 ASCII，避免代码页问题）：
+rem   启动Strata.cmd          -> 复用本机已安装的 Strata：引擎、模型、设置、会话全部沿用
+rem   启动Strata-独立环境.cmd -> 数据/组件/模型/工作区都留在本目录，适合拷到别的机器
 (
   echo @echo off
-  echo rem Strata portable launcher: keeps data, components, models and workspace inside this folder.
+  echo rem Strata portable launcher: reuse the engine, models and setup of the Strata already installed on this PC.
+  echo setlocal
+  echo cd /d "%%~dp0"
+  echo set "STRATA_COMPONENTS_DIR=%%LOCALAPPDATA%%\Strata\components"
+  echo start "" "%%~dp0strata-desktop.exe"
+  echo endlocal
+) > "%OUT%\启动Strata.cmd"
+
+(
+  echo @echo off
+  echo rem Strata portable launcher: keep data, components, models and workspace inside this folder.
   echo setlocal
   echo cd /d "%%~dp0"
   echo set "STRATA_DATA_DIR=%%~dp0data"
@@ -71,7 +83,7 @@ rem 绿色启动器：纯 ASCII，避免代码页问题；数据/组件/模型/工作区固定在本目录
   echo set "STRATA_WORKSPACE=%%~dp0workspace"
   echo start "" "%%~dp0strata-desktop.exe"
   echo endlocal
-) > "%OUT%\启动Strata.cmd"
+) > "%OUT%\启动Strata-独立环境.cmd"
 
 echo.
 echo 构建完成：%OUT%
