@@ -1,0 +1,64 @@
+@echo off
+rem ==========================================================================
+rem  Strata 绿色版一键构建（Windows / 本机已验证）
+rem  产物：dist\Strata-Portable\  （免安装，直接跑 启动Strata.cmd）
+rem  用法：双击本文件，或在命令行执行 构建绿色版.cmd
+rem  可选：把 wheelhouse 目录作为第一个参数传入，则同时重打 control 组件
+rem ==========================================================================
+setlocal enabledelayedexpansion
+set "ROOT=%~dp0"
+set "PATH=%USERPROFILE%\.cargo\bin;%PATH%"
+set "npm_config_registry=https://registry.npmmirror.com"
+set "RUSTUP_DIST_SERVER=https://rsproxy.cn"
+set "OUT=%ROOT%dist\Strata-Portable"
+set "WHEELHOUSE=%~1"
+
+echo [1/6] 前端依赖 + 构建
+pushd "%ROOT%app\host" || goto :err
+call npm ci --no-audit --no-fund || goto :err
+call npm run build || goto :err
+popd
+
+echo [2/6] Tauri CLI
+pushd "%ROOT%app\desktop" || goto :err
+if not exist node_modules call npm install --no-audit --no-fund || goto :err
+if not exist node_modules\@tauri-apps\cli-win32-x64-msvc call npm install --no-save @tauri-apps/cli-win32-x64-msvc@2.12.3 --no-audit --no-fund || goto :err
+
+echo [3/6] 私有 Node 运行时
+if not exist "%ROOT%app\desktop\src-tauri\resources\node\node.exe" (
+  powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%app\desktop\scripts\fetch-node.ps1" || goto :err
+)
+
+echo [4/6] 编译 Tauri 外壳（不生成安装包）
+call npx tauri build --no-bundle || goto :err
+popd
+
+echo [5/6] control 组件（Python + 命令行）
+if defined WHEELHOUSE (
+  python "%ROOT%app\desktop\scripts\stage-control.py" --wheelhouse "%WHEELHOUSE%" || goto :err
+) else (
+  echo    跳过：未给 wheelhouse 参数，沿用已有的 resources\control
+)
+
+echo [6/6] 组装绿色版
+if not exist "%OUT%" md "%OUT%"
+robocopy "%ROOT%app\desktop\src-tauri\target\release" "%OUT%" strata-desktop.exe /NJH /NJS /NDL /NC /NS >nul
+robocopy "%ROOT%app\host\dist" "%OUT%\host\dist" /MIR /NJH /NJS /NDL /NC /NS >nul
+robocopy "%ROOT%app\host\server" "%OUT%\host\server" /MIR /NJH /NJS /NDL /NC /NS >nul
+copy /y "%ROOT%app\host\package.json" "%OUT%\host\package.json" >nul
+robocopy "%ROOT%app\desktop\src-tauri\resources\node" "%OUT%\node" node.exe /NJH /NJS /NDL /NC /NS >nul
+robocopy "%ROOT%app\desktop\src-tauri\resources\control" "%OUT%\control" /MIR /NJH /NJS /NDL /NC /NS >nul
+if not exist "%OUT%\harness" md "%OUT%\harness"
+if not exist "%OUT%\engine-bundle" md "%OUT%\engine-bundle"
+for %%D in (data models workspace) do if not exist "%OUT%\%%D" md "%OUT%\%%D"
+
+echo.
+echo 完成：%OUT%
+echo 自检：cd /d "%OUT%" ^&^& strata-desktop.exe --self-test=selftest.json
+echo 启动："%OUT%\启动Strata.cmd"
+exit /b 0
+
+:err
+echo.
+echo 构建失败，退出码 %ERRORLEVEL%
+exit /b 1
