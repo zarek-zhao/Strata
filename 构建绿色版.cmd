@@ -59,10 +59,24 @@ if not exist "%OUT%\harness" md "%OUT%\harness"
 if not exist "%OUT%\engine-bundle" md "%OUT%\engine-bundle"
 for %%D in (data models workspace) do if not exist "%OUT%\%%D" md "%OUT%\%%D"
 
+rem 绿色启动器：纯 ASCII，避免代码页问题；数据/组件/模型/工作区固定在本目录
+(
+  echo @echo off
+  echo rem Strata portable launcher: keeps data, components, models and workspace inside this folder.
+  echo setlocal
+  echo cd /d "%%~dp0"
+  echo set "STRATA_DATA_DIR=%%~dp0data"
+  echo set "STRATA_COMPONENTS_DIR=%%~dp0data\components"
+  echo set "STRATA_MODELS_DIR=%%~dp0models"
+  echo set "STRATA_WORKSPACE=%%~dp0workspace"
+  echo start "" "%%~dp0strata-desktop.exe"
+  echo endlocal
+) > "%OUT%\启动Strata.cmd"
+
 echo.
 echo 构建完成：%OUT%
 echo 自检：cd /d "%OUT%" 然后 strata-desktop.exe --self-test=selftest.json
-echo 启动："%OUT%\启动Strata.cmd"
+echo 启动：双击 "%OUT%\启动Strata.cmd"
 echo.
 pause
 exit /b 0
