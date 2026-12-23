@@ -1,64 +1,75 @@
 @echo off
-rem ==========================================================================
-rem  Strata ç»¿è‰²ç‰ˆä¸€é”®æ„å»ºï¼ˆWindows / æœ¬æœºå·²éªŒè¯ï¼‰
-rem  äº§ç‰©ï¼šdist\Strata-Portable\  ï¼ˆå…å®‰è£…ï¼Œç›´æ¥è·‘ å¯åŠ¨Strata.cmdï¼‰
-rem  ç”¨æ³•ï¼šåŒå‡»æœ¬æ–‡ä»¶ï¼Œæˆ–åœ¨å‘½ä»¤è¡Œæ‰§è¡Œ æ„å»ºç»¿è‰²ç‰ˆ.cmd
-rem  å¯é€‰ï¼šæŠŠ wheelhouse ç›®å½•ä½œä¸ºç¬¬ä¸€ä¸ªå‚æ•°ä¼ å…¥ï¼Œåˆ™åŒæ—¶é‡æ‰“ control ç»„ä»¶
-rem ==========================================================================
+rem ============================================================
+rem  Strata ÂÌÉ«°æÒ»¼ü¹¹½¨£¨Windows£©
+rem  ²úÎï£ºdist\Strata-Portable\   Æô¶¯·½Ê½£ºË«»÷ÆäÖĞµÄ Æô¶¯Strata.cmd
+rem  ¿ÉÑ¡²ÎÊı£ºwheelhouse Ä¿Â¼£¨Í¬Ê±ÖØ´ò control ×é¼ş£©
+rem ============================================================
+chcp 936 >nul
 setlocal enabledelayedexpansion
+cd /d "%~dp0"
 set "ROOT=%~dp0"
 set "PATH=%USERPROFILE%\.cargo\bin;%PATH%"
 set "npm_config_registry=https://registry.npmmirror.com"
 set "RUSTUP_DIST_SERVER=https://rsproxy.cn"
 set "OUT=%ROOT%dist\Strata-Portable"
 set "WHEELHOUSE=%~1"
+set "RELEASE=%ROOT%app\desktop\src-tauri\target\release"
 
-echo [1/6] å‰ç«¯ä¾èµ– + æ„å»º
-pushd "%ROOT%app\host" || goto :err
+where cargo >nul 2>nul || (echo [´íÎó] ÕÒ²»µ½ cargo£¬ÇëÏÈ°²×° Rust ¹¤¾ßÁ´¡£& goto :err)
+where node  >nul 2>nul || (echo [´íÎó] ÕÒ²»µ½ node£¬ÇëÏÈ°²×° Node.js¡£& goto :err)
+
+echo [1/6] Ç°¶ËÒÀÀµÓë¹¹½¨
+pushd "%ROOT%app\host"
 call npm ci --no-audit --no-fund || goto :err
-call npm run build || goto :err
+call npm run build                  || goto :err
 popd
 
 echo [2/6] Tauri CLI
-pushd "%ROOT%app\desktop" || goto :err
+pushd "%ROOT%app\desktop"
 if not exist node_modules call npm install --no-audit --no-fund || goto :err
 if not exist node_modules\@tauri-apps\cli-win32-x64-msvc call npm install --no-save @tauri-apps/cli-win32-x64-msvc@2.12.3 --no-audit --no-fund || goto :err
 
-echo [3/6] ç§æœ‰ Node è¿è¡Œæ—¶
+echo [3/6] Ë½ÓĞ Node ÔËĞĞÊ±
 if not exist "%ROOT%app\desktop\src-tauri\resources\node\node.exe" (
   powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%app\desktop\scripts\fetch-node.ps1" || goto :err
 )
 
-echo [4/6] ç¼–è¯‘ Tauri å¤–å£³ï¼ˆä¸ç”Ÿæˆå®‰è£…åŒ…ï¼‰
+echo [4/6] ±àÒë Tauri Íâ¿Ç£¨²»Éú³É°²×°°ü£©
 call npx tauri build --no-bundle || goto :err
 popd
 
-echo [5/6] control ç»„ä»¶ï¼ˆPython + å‘½ä»¤è¡Œï¼‰
+echo [5/6] control ×é¼ş£¨Python ÔËĞĞÊ± + ÃüÁîĞĞ£©
 if defined WHEELHOUSE (
   python "%ROOT%app\desktop\scripts\stage-control.py" --wheelhouse "%WHEELHOUSE%" || goto :err
 ) else (
-  echo    è·³è¿‡ï¼šæœªç»™ wheelhouse å‚æ•°ï¼Œæ²¿ç”¨å·²æœ‰çš„ resources\control
+  echo     Î´¸ø wheelhouse ²ÎÊı£¬ÑØÓÃÒÑÓĞµÄ resources\control
 )
 
-echo [6/6] ç»„è£…ç»¿è‰²ç‰ˆ
+echo [6/6] ×é×°ÂÌÉ«°æ
 if not exist "%OUT%" md "%OUT%"
-robocopy "%ROOT%app\desktop\src-tauri\target\release" "%OUT%" strata-desktop.exe /NJH /NJS /NDL /NC /NS >nul
-robocopy "%ROOT%app\host\dist" "%OUT%\host\dist" /MIR /NJH /NJS /NDL /NC /NS >nul
+if not exist "%OUT%\host" md "%OUT%\host"
+if not exist "%OUT%\node" md "%OUT%\node"
+robocopy "%RELEASE%" "%OUT%" strata-desktop.exe /NJH /NJS /NDL /NC /NS >nul
+robocopy "%ROOT%app\host\dist"   "%OUT%\host\dist"   /MIR /NJH /NJS /NDL /NC /NS >nul
 robocopy "%ROOT%app\host\server" "%OUT%\host\server" /MIR /NJH /NJS /NDL /NC /NS >nul
 copy /y "%ROOT%app\host\package.json" "%OUT%\host\package.json" >nul
 robocopy "%ROOT%app\desktop\src-tauri\resources\node" "%OUT%\node" node.exe /NJH /NJS /NDL /NC /NS >nul
-robocopy "%ROOT%app\desktop\src-tauri\resources\control" "%OUT%\control" /MIR /NJH /NJS /NDL /NC /NS >nul
+if exist "%ROOT%app\desktop\src-tauri\resources\control" robocopy "%ROOT%app\desktop\src-tauri\resources\control" "%OUT%\control" /MIR /NJH /NJS /NDL /NC /NS >nul
 if not exist "%OUT%\harness" md "%OUT%\harness"
 if not exist "%OUT%\engine-bundle" md "%OUT%\engine-bundle"
 for %%D in (data models workspace) do if not exist "%OUT%\%%D" md "%OUT%\%%D"
 
 echo.
-echo å®Œæˆï¼š%OUT%
-echo è‡ªæ£€ï¼šcd /d "%OUT%" ^&^& strata-desktop.exe --self-test=selftest.json
-echo å¯åŠ¨ï¼š"%OUT%\å¯åŠ¨Strata.cmd"
+echo ¹¹½¨Íê³É£º%OUT%
+echo ×Ô¼ì£ºcd /d "%OUT%" È»ºó strata-desktop.exe --self-test=selftest.json
+echo Æô¶¯£º"%OUT%\Æô¶¯Strata.cmd"
+echo.
+pause
 exit /b 0
 
 :err
 echo.
-echo æ„å»ºå¤±è´¥ï¼Œé€€å‡ºç  %ERRORLEVEL%
+echo *** ¹¹½¨Ê§°Ü£¨ÍË³öÂë %ERRORLEVEL%£©£¬ÉÏÃæ×îºó¼¸ĞĞ¾ÍÊÇÔ­Òò ***
+echo.
+pause
 exit /b 1
